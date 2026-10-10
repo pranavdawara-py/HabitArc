@@ -1,0 +1,31 @@
+# ==========================================
+# HabitArc — Internal Planning & AI Specs
+# (Keep strictly local — DO NOT push to Git)
+# ==========================================
+specs/
+problem_statement.md
+example_behaviour.md
+testing.md
+DEVELOPER_EXPECTATIONS.md
+
+# ==========================================
+# Standard Flutter / Dart Ignore Rules
+# ==========================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.iml
+.idea/
+.vscode/
+
+# Android build outputs & credentials
+android/.gradle/
+android/app/build/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.keystore
+*.jks

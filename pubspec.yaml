@@ -1,0 +1,40 @@
+name: habitarc
+description: "An offline-first Android habit tracker — track streaks, log progress, and stay consistent."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Database — offline SQLite storage
+  sqflite: ^2.4.2
+  path: ^1.9.1
+
+  # State management
+  provider: ^6.1.2
+
+  # Notifications & alarms
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.9.4
+  flutter_timezone: ^1.0.4
+
+  # Permissions
+  permission_handler: ^11.3.1
+
+  # Unique IDs
+  uuid: ^4.5.1
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
