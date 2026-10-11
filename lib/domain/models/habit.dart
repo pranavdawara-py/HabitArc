@@ -84,11 +84,20 @@ class Habit {
   // "HH:mm" — end of the time window. Only used when timePreference == range.
   final String? reminderTimeEnd;
 
-  // Null if timePreference == flexible (no reminder needed).
+  // Whether the reminder fires as a silent notification or a loud alarm.
+  // User chooses per habit — alarm is for things with a hard time like waking up,
+  // notification is for flexible reminders.
   final ReminderType? reminderType;
 
   final DateTime createdAt;
   final bool isArchived;
+
+  // How many times per day this habit should be done.
+  // For yesNo: tap the check N times to complete. For countable/timed: N sessions of targetValue each.
+  final int dailyCount;
+
+  // The threshold that marks the day as done: targetValue × dailyCount.
+  double get effectiveTarget => targetValue * dailyCount;
 
   const Habit({
     required this.id,
@@ -106,6 +115,7 @@ class Habit {
     this.reminderType,
     required this.createdAt,
     this.isArchived = false,
+    this.dailyCount = 1,
   });
 
   Map<String, dynamic> toMap() {
@@ -125,6 +135,7 @@ class Habit {
       'reminder_type': reminderType?.name,
       'created_at': createdAt.toIso8601String(),
       'is_archived': isArchived ? 1 : 0,
+      'daily_count': dailyCount,
     };
   }
 
@@ -154,6 +165,7 @@ class Habit {
           : null,
       createdAt: DateTime.parse(m['created_at'] as String),
       isArchived: (m['is_archived'] as int) == 1,
+      dailyCount: (m['daily_count'] as int?) ?? 1,
     );
   }
 
@@ -171,6 +183,7 @@ class Habit {
     String? reminderTimeEnd,
     ReminderType? reminderType,
     bool? isArchived,
+    int? dailyCount,
   }) {
     return Habit(
       id: id,
@@ -188,6 +201,7 @@ class Habit {
       reminderType: reminderType ?? this.reminderType,
       createdAt: createdAt,
       isArchived: isArchived ?? this.isArchived,
+      dailyCount: dailyCount ?? this.dailyCount,
     );
   }
 }

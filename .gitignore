@@ -7,6 +7,7 @@ problem_statement.md
 example_behaviour.md
 testing.md
 DEVELOPER_EXPECTATIONS.md
+testing_notes/
 
 # ==========================================
 # Standard Flutter / Dart Ignore Rules
@@ -29,3 +30,5 @@ android/app/profile/
 android/app/release/
 *.keystore
 *.jks
+*.db
+

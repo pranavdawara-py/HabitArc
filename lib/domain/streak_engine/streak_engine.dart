@@ -1,3 +1,4 @@
+import '../habit_utils.dart';
 import '../models/habit.dart';
 import '../models/habit_log.dart';
 import '../models/streak_result.dart';
@@ -23,8 +24,6 @@ class StreakEngine {
     }
   }
 
-  // ─── DAILY / SPECIFIC-DAYS HABITS ────────────────────────────────────────
-
   static StreakResult _computeDaily(
     Habit habit,
     List<HabitLog> logs,
@@ -35,12 +34,25 @@ class StreakEngine {
       for (final log in logs) log.date: log,
     };
 
+    // Use effectiveStartDate as the planned start, but also honour any logs the
+    // user explicitly recorded before that date (e.g. retroactive entries via
+    // the calendar). This prevents effectiveStartDate from silently discarding
+    // existing completed days when the habit was created after its time slot.
+    final plannedStart = effectiveStartDate(habit);
+    final firstLogDate = logs.isEmpty
+        ? plannedStart
+        : logs
+            .map((l) => DateTime.parse('${l.date}T00:00:00'))
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+    final startDate =
+        plannedStart.isBefore(firstLogDate) ? plannedStart : firstLogDate;
+
     // Walk backward from today. Unscheduled days are skipped without penalty.
-    // Today is treated with grace — not logged yet doesn't break the streak.
+    // Today is treated with grace not logged yet doesn't break the streak.
     int current = 0;
     DateTime cursor = _dateOnly(today);
 
-    while (!cursor.isBefore(_dateOnly(habit.createdAt))) {
+    while (!cursor.isBefore(startDate)) {
       final key = _dateKey(cursor);
 
       if (!_isScheduled(habit, cursor)) {
@@ -61,14 +73,14 @@ class StreakEngine {
         current++;
         cursor = cursor.subtract(const Duration(days: 1));
       } else {
-        break; // missed a past scheduled day — streak over
+        break; // missed a past scheduled day streak over
       }
     }
 
-    // Walk forward from creation to find the longest run ever.
+    // Walk forward from effective start to find the longest run ever.
     int longest = 0;
     int running = 0;
-    cursor = _dateOnly(habit.createdAt);
+    cursor = startDate;
     final todayDate = _dateOnly(today);
 
     while (!cursor.isAfter(todayDate)) {
@@ -94,17 +106,28 @@ class StreakEngine {
 
     if (current > longest) longest = current;
 
-    // Completion rate uses only fully elapsed scheduled days (excludes today).
+    // Completion rate: walk from startDate up to and including today.
+    // Past scheduled days always count toward the denominator.
+    // Today counts only if already completed (gives immediate 100% feedback
+    // on day-1 habits; doesn't penalise an in-progress day).
     int scheduledTotal = 0;
     int scheduledCompleted = 0;
-    cursor = _dateOnly(habit.createdAt);
-    final yesterday = todayDate.subtract(const Duration(days: 1));
+    cursor = startDate;
 
-    while (!cursor.isAfter(yesterday)) {
+    while (!cursor.isAfter(todayDate)) {
       if (_isScheduled(habit, cursor)) {
-        scheduledTotal++;
-        final log = logMap[_dateKey(cursor)];
-        if (log != null && log.isCompleted) scheduledCompleted++;
+        final key = _dateKey(cursor);
+        final log = logMap[key];
+        final done = log != null && log.isCompleted;
+        final isToday = key == todayKey;
+
+        if (!isToday) {
+          scheduledTotal++;
+          if (done) scheduledCompleted++;
+        } else if (done) {
+          scheduledTotal++;
+          scheduledCompleted++;
+        }
       }
       cursor = cursor.add(const Duration(days: 1));
     }
@@ -121,8 +144,6 @@ class StreakEngine {
     );
   }
 
-  // ─── N-PER-WEEK / N-PER-MONTH / N-PER-YEAR HABITS ────────────────────────
-
   static StreakResult _computePeriodic(
     Habit habit,
     List<HabitLog> logs,
@@ -130,8 +151,14 @@ class StreakEngine {
     _PeriodUnit unit,
   ) {
     final target = habit.targetFrequency ?? 1;
+    final todayKey = _dateKey(today);
+    final todayDate = _dateOnly(today);
 
-    // Group completed log counts by period key (e.g. "2026-W41", "2026-10", "2026").
+    final Map<String, HabitLog> logMap = {
+      for (final log in logs) log.date: log,
+    };
+
+    // Count completed logs per period (used for quota checks).
     final Map<String, int> countByPeriod = {};
     for (final log in logs) {
       if (!log.isCompleted) continue;
@@ -140,70 +167,133 @@ class StreakEngine {
       countByPeriod[key] = (countByPeriod[key] ?? 0) + 1;
     }
 
-    final currentPeriodKey = _periodKey(today, unit);
+    final startDate = effectiveStartDate(habit);
 
-    // Walk backward period by period.
-    // Current period gets grace — not meeting target yet doesn't break the streak.
+    // Current streak: walk day-by-day backward from today.
+    // Each completed day adds +1.
+    // Rest days within the live period are fine — they don't break the streak.
+    // When we cross into a past period, check if that period's quota was met.
+    // If not → the streak ends at that period boundary.
     int current = 0;
-    DateTime periodStart = _periodStart(today, unit);
-    final creationPeriodStart = _periodStart(habit.createdAt, unit);
+    DateTime cursor = todayDate;
+    final currentPeriodStart = _periodStart(today, unit);
 
-    while (!periodStart.isBefore(creationPeriodStart)) {
-      final key = _periodKey(periodStart, unit);
-      final count = countByPeriod[key] ?? 0;
+    while (!cursor.isBefore(startDate)) {
+      final key = _dateKey(cursor);
+      final log = logMap[key];
+      final done = log != null && log.isCompleted;
 
-      if (key == currentPeriodKey) {
-        if (count >= target) current++;
-        periodStart = _previousPeriodStart(periodStart, unit);
+      if (done) {
+        current++;
+        cursor = cursor.subtract(const Duration(days: 1));
         continue;
       }
 
-      if (count >= target) {
-        current++;
-        periodStart = _previousPeriodStart(periodStart, unit);
-      } else {
-        break;
+      // Not done on this day. If we're still in the current live period,
+      // rest days are allowed — keep walking back.
+      final cursorPeriodStart = _periodStart(cursor, unit);
+      final isLivePeriod = !cursorPeriodStart.isBefore(currentPeriodStart);
+      if (isLivePeriod) {
+        cursor = cursor.subtract(const Duration(days: 1));
+        continue;
       }
+
+      // This is a rest day in a past period. The past period's quota must
+      // have been met for the streak to survive crossing that boundary.
+      final periodKey = _periodKey(cursor, unit);
+      final periodCount = countByPeriod[periodKey] ?? 0;
+      final effectiveTarget = _proRatedTarget(
+        periodStart: cursorPeriodStart,
+        unit: unit,
+        startDate: startDate,
+        target: target,
+      );
+
+      if (periodCount >= effectiveTarget) {
+        // Quota was met for this period; skip this rest day and continue back.
+        cursor = cursor.subtract(const Duration(days: 1));
+        continue;
+      }
+
+      // Past period failed its quota — streak ends here.
+      break;
     }
 
-    // Walk forward to find longest run.
+    // Longest streak: walk forward day-by-day, same logic.
     int longest = 0;
     int running = 0;
-    periodStart = _periodStart(habit.createdAt, unit);
-    final currentPeriodStart = _periodStart(today, unit);
+    cursor = startDate;
+    DateTime? runningPeriodStart;
 
-    while (!periodStart.isAfter(currentPeriodStart)) {
-      final key = _periodKey(periodStart, unit);
-      final count = countByPeriod[key] ?? 0;
+    while (!cursor.isAfter(todayDate)) {
+      final key = _dateKey(cursor);
+      final log = logMap[key];
+      final done = log != null && log.isCompleted;
 
-      if (count >= target) {
+      if (done) {
         running++;
         if (running > longest) longest = running;
-      } else if (key != currentPeriodKey) {
-        running = 0;
+        cursor = cursor.add(const Duration(days: 1));
+        continue;
       }
 
-      periodStart = _nextPeriodStart(periodStart, unit);
+      // Not done. Check if crossing into a new period where old one failed.
+      final cursorPeriodStart = _periodStart(cursor, unit);
+      final isLivePeriod = !cursorPeriodStart.isBefore(currentPeriodStart);
+
+      if (isLivePeriod || key == todayKey) {
+        cursor = cursor.add(const Duration(days: 1));
+        continue;
+      }
+
+      // Past period rest day — did the period pass?
+      if (runningPeriodStart == null ||
+          cursorPeriodStart != runningPeriodStart) {
+        runningPeriodStart = cursorPeriodStart;
+        final periodKey = _periodKey(cursor, unit);
+        final periodCount = countByPeriod[periodKey] ?? 0;
+        final effectiveTarget = _proRatedTarget(
+          periodStart: cursorPeriodStart,
+          unit: unit,
+          startDate: startDate,
+          target: target,
+        );
+        if (periodCount < effectiveTarget) {
+          running = 0; // period failed, reset run
+        }
+      }
+
+      cursor = cursor.add(const Duration(days: 1));
     }
 
     if (current > longest) longest = current;
 
-    // Completion rate over fully elapsed past periods.
-    int totalPeriods = 0;
-    int qualifyingPeriods = 0;
-    periodStart = _periodStart(habit.createdAt, unit);
-    final lastFullPeriodStart =
-        _previousPeriodStart(currentPeriodStart, unit);
+    // Completion rate: completed days / scheduled active days.
+    // Same day-by-day approach as _computeDaily.
+    // Today counts only if already completed.
+    int scheduledTotal = 0;
+    int scheduledCompleted = 0;
+    cursor = startDate;
 
-    while (!periodStart.isAfter(lastFullPeriodStart)) {
-      totalPeriods++;
-      final key = _periodKey(periodStart, unit);
-      if ((countByPeriod[key] ?? 0) >= target) qualifyingPeriods++;
-      periodStart = _nextPeriodStart(periodStart, unit);
+    while (!cursor.isAfter(todayDate)) {
+      final key = _dateKey(cursor);
+      final log = logMap[key];
+      final done = log != null && log.isCompleted;
+      final isToday = key == todayKey;
+
+      if (!isToday) {
+        scheduledTotal++;
+        if (done) scheduledCompleted++;
+      } else if (done) {
+        scheduledTotal++;
+        scheduledCompleted++;
+      }
+
+      cursor = cursor.add(const Duration(days: 1));
     }
 
     final rate =
-        totalPeriods == 0 ? 0.0 : qualifyingPeriods / totalPeriods;
+        scheduledTotal == 0 ? 0.0 : scheduledCompleted / scheduledTotal;
     final total = logs.where((l) => l.isCompleted).length;
 
     return StreakResult(
@@ -214,7 +304,21 @@ class StreakEngine {
     );
   }
 
-  // ─── HELPERS ─────────────────────────────────────────────────────────────
+  // Prorates the target for a period where the habit was created mid-period.
+  // e.g. created on a Saturday with target 3×/week → only 2 days available,
+  // so effective target = min(3, 2) = 2.
+  static int _proRatedTarget({
+    required DateTime periodStart,
+    required _PeriodUnit unit,
+    required DateTime startDate,
+    required int target,
+  }) {
+    final nextStart = _nextPeriodStart(periodStart, unit);
+    final activeStart =
+        startDate.isAfter(periodStart) ? startDate : periodStart;
+    final daysAvailable = nextStart.difference(activeStart).inDays;
+    return daysAvailable < target ? daysAvailable.clamp(1, target) : target;
+  }
 
   static bool _isScheduled(Habit habit, DateTime day) {
     switch (habit.scheduleType) {
@@ -263,17 +367,6 @@ class StreakEngine {
         return DateTime(dt.year, dt.month, 1);
       case _PeriodUnit.year:
         return DateTime(dt.year, 1, 1);
-    }
-  }
-
-  static DateTime _previousPeriodStart(DateTime periodStart, _PeriodUnit unit) {
-    switch (unit) {
-      case _PeriodUnit.week:
-        return periodStart.subtract(const Duration(days: 7));
-      case _PeriodUnit.month:
-        return DateTime(periodStart.year, periodStart.month - 1, 1);
-      case _PeriodUnit.year:
-        return DateTime(periodStart.year - 1, 1, 1);
     }
   }
 
