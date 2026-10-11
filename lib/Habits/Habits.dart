@@ -390,15 +390,24 @@ class _HabitRow extends StatelessWidget {
         habit.reminderTime == null) {
       return 'Flexible';
     }
-    if (habit.timePreference == TimePreference.range &&
-        habit.reminderTimeEnd != null) {
-      return '${_fmtTime(habit.reminderTime!)} – ${_fmtTime(habit.reminderTimeEnd!)}';
-    }
-    return _fmtTime(habit.reminderTime!);
+    final isAlarm = habit.reminderType == ReminderType.alarm;
+    final timeStr = habit.timePreference == TimePreference.range &&
+            habit.reminderTimeEnd != null
+        ? '${_fmtTime(habit.reminderTime!)} – ${_fmtTime(habit.reminderTimeEnd!)}'
+        : _fmtTime(habit.reminderTime!);
+    return isAlarm ? '$timeStr (Alarm)' : timeStr;
   }
 
   @override
   Widget build(BuildContext context) {
+    final isAlarm = habit.reminderType == ReminderType.alarm;
+    final isFlex = habit.timePreference == TimePreference.flexible ||
+        habit.reminderTime == null;
+    final icon = isFlex
+        ? Icons.schedule_outlined
+        : (isAlarm ? Icons.alarm : Icons.notifications_active_outlined);
+    final tagColor = isAlarm ? const Color(0xFFC05621) : const Color(0xFFB0A89E);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -441,21 +450,15 @@ class _HabitRow extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        habit.timePreference == TimePreference.flexible ||
-                                habit.reminderTime == null
-                            ? Icons.schedule_outlined
-                            : habit.timePreference == TimePreference.range
-                                ? Icons.timelapse_outlined
-                                : Icons.access_time_outlined,
-                        size: 11,
-                        color: const Color(0xFFB0A89E),
-                      ),
+                      Icon(icon, size: 12, color: tagColor),
                       const SizedBox(width: 3),
                       Text(
                         _timeLabel,
-                        style: const TextStyle(
-                            fontSize: 11, color: Color(0xFFB0A89E)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: tagColor,
+                          fontWeight: isAlarm ? FontWeight.w600 : FontWeight.normal,
+                        ),
                       ),
                     ],
                   ),

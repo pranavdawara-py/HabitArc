@@ -174,8 +174,36 @@ class _HabitMeta extends StatelessWidget {
     }
   }
 
+  String _fmtTime(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length < 2) return hhmm;
+    final h = int.tryParse(parts[0]) ?? 0;
+    final m = int.tryParse(parts[1]) ?? 0;
+    final period = h < 12 ? 'AM' : 'PM';
+    final hour = h % 12 == 0 ? 12 : h % 12;
+    final min = m == 0 ? '' : ':${m.toString().padLeft(2, '0')}';
+    return '$hour$min $period';
+  }
+
+  String get _reminderText {
+    if (habit.timePreference == TimePreference.flexible ||
+        habit.reminderTime == null) {
+      return 'Reminder: Flexible';
+    }
+    final isAlarm = habit.reminderType == ReminderType.alarm;
+    final timeStr = habit.timePreference == TimePreference.range &&
+            habit.reminderTimeEnd != null
+        ? '${_fmtTime(habit.reminderTime!)} – ${_fmtTime(habit.reminderTimeEnd!)}'
+        : _fmtTime(habit.reminderTime!);
+    return isAlarm ? 'Alarm: $timeStr' : 'Notification: $timeStr';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isAlarm = habit.reminderType == ReminderType.alarm &&
+        habit.timePreference != TimePreference.flexible &&
+        habit.reminderTime != null;
+
     return Row(
       children: [
         Text(habit.icon ?? '✅', style: const TextStyle(fontSize: 28)),
@@ -190,6 +218,16 @@ class _HabitMeta extends StatelessWidget {
             Text(
               _targetText,
               style: const TextStyle(fontSize: 13, color: Color(0xFF8A8177)),
+            ),
+            Text(
+              _reminderText,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isAlarm ? FontWeight.w600 : FontWeight.normal,
+                color: isAlarm
+                    ? const Color(0xFFC05621)
+                    : const Color(0xFF8A8177),
+              ),
             ),
           ],
         ),

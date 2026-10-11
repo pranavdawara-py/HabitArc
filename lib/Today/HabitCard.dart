@@ -146,6 +146,7 @@ class _TimeBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final String label;
     final IconData icon;
+    final isAlarm = habit.reminderType == ReminderType.alarm;
 
     if (habit.timePreference == TimePreference.flexible ||
         habit.reminderTime == null) {
@@ -153,21 +154,25 @@ class _TimeBadge extends StatelessWidget {
       icon = Icons.schedule_outlined;
     } else if (habit.timePreference == TimePreference.range &&
         habit.reminderTimeEnd != null) {
-      label = '${_fmt(habit.reminderTime!)} – ${_fmt(habit.reminderTimeEnd!)}';
-      icon = Icons.timelapse_outlined;
+      label = '${_fmt(habit.reminderTime!)} – ${_fmt(habit.reminderTimeEnd!)}${isAlarm ? ' (Alarm)' : ''}';
+      icon = isAlarm ? Icons.alarm : Icons.notifications_active_outlined;
     } else {
-      label = _fmt(habit.reminderTime!);
-      icon = Icons.access_time_outlined;
+      label = '${_fmt(habit.reminderTime!)}${isAlarm ? ' (Alarm)' : ''}';
+      icon = isAlarm ? Icons.alarm : Icons.notifications_active_outlined;
     }
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 11, color: const Color(0xFFB0A89E)),
+        Icon(icon, size: 12, color: isAlarm ? const Color(0xFFC05621) : const Color(0xFFB0A89E)),
         const SizedBox(width: 3),
         Text(
           label,
-          style: const TextStyle(fontSize: 11, color: Color(0xFFB0A89E)),
+          style: TextStyle(
+            fontSize: 11,
+            color: isAlarm ? const Color(0xFFC05621) : const Color(0xFFB0A89E),
+            fontWeight: isAlarm ? FontWeight.w600 : FontWeight.normal,
+          ),
         ),
       ],
     );
