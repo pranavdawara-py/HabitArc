@@ -1,7 +1,7 @@
 # HabitArc — Offline-First Habit Tracking System
 
 > **A minimal, offline-first habit tracker built with Flutter and SQLite.**  
-> Zero third-party accounts, zero cloud dependencies, rock-solid streak mathematics, and reliable on-device reminders.
+> Zero third-party accounts, zero cloud dependencies, reliable streak mathematics, and on-device reminders.
 
 ---
 
@@ -69,13 +69,13 @@ The output APK is generated at:
 
 ### Why Flutter?
 - **Cross-Platform Consistency**: A single codebase compiles natively to Android and iOS (as well as desktop and web), ensuring unified business logic and streak calculation across devices.
-- **High Performance & Offline Independence**: Compiles directly to ARM64 native machine code with zero external WebView or server runtimes for instant startup and offline execution.
+- **High Performance & Offline Independence**: Compiles directly to ARM64 native machine code with zero external WebView or server runtimes for fast startup and offline execution.
 - **Direct Hardware Interop**: Interacts seamlessly with native Android system services like `AlarmManager`, `NotificationManager`, and `BroadcastReceiver` (`BOOT_COMPLETED`).
-- **High-Quality, Fluid UI**: Renders at 60–120, responsive safe-area bottom sheets.
+- **High-Quality, Fluid UI**: Renders at 60–120 FPS with responsive safe-area bottom sheets.
 
 ### Why Clean Architecture & Decoupled Domain Logic?
-The application strictly isolates business logic into three decoupled layers:
-```
+The application isolates business logic into three decoupled layers:
+```text
 lib/
 ├── domain/                  <-- Pure Dart (Zero Flutter/UI dependencies)
 │   ├── models/              <-- Habit, HabitLog, StreakResult
@@ -88,11 +88,11 @@ lib/
 ├── data/                    <-- HabitRepository coordinating storage & mutations
 └── [Presentation Screens]   <-- Today, Habits, Calendar, HabitDetail, Analytics, HabitForm
 ```
-- **Testability**: The `StreakEngine` is 100% pure Dart. Tests run instantly via `flutter test` without mocking Android activities, databases, or Flutter bindings.
+- **Testability**: The `StreakEngine` is pure Dart. Tests run rapidly via `flutter test` without mocking Android activities, databases, or Flutter bindings.
 - **Maintainability**: Screen controllers (`ChangeNotifier`) manage UI state independently from persistence and calculation logic.
 
 ### Why Provider & ChangeNotifier?
-- **Lightweight & Transparent**: Avoids heavy boilerplate or code generation (e.g. Bloc/Riverpod code-gen). State changes flow via `notifyListeners()`, providing high readability and clean lifecycle disposal.
+- **Lightweight & Transparent**: Avoids heavy boilerplate or code generation (e.g., Bloc/Riverpod code-gen). State changes flow via `notifyListeners()`, providing high readability and clean lifecycle disposal.
 
 ---
 
@@ -115,7 +115,7 @@ lib/
 - **Prorated First Week**: If a habit is created late in a period (e.g., Saturday for a 3×/week habit), the requirement is dynamically prorated so users are not penalized for days prior to habit creation.
 
 ### 4. Retroactive Past-Day Edits
-- When a user logs or corrects a past day via the Calendar or History heatmap, `StreakEngine.compute` recalculates the entire history forward and backward, seamlessly repairing or recalculating the streak.
+- When a user logs or corrects a past day via the Calendar or History heatmap, `StreakEngine.compute` recalculates the entire history forward and backward, repairing or recalculating the streak.
 
 ---
 
@@ -129,7 +129,7 @@ lib/
   2. **Alarm**: High-priority alert sound for time-sensitive tasks.
 
 ### Device Reboot Persistence (`BOOT_COMPLETED`)
-In [`android/app/src/main/AndroidManifest.xml`](file:///c:/Users/prana/Downloads/HabitArc/android/app/src/main/AndroidManifest.xml):
+In [`android/app/src/main/AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml):
 ```xml
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -143,13 +143,13 @@ In [`android/app/src/main/AndroidManifest.xml`](file:///c:/Users/prana/Downloads
     </intent-filter>
 </receiver>
 ```
-When the user reboots their phone, Android triggers `ScheduledNotificationBootReceiver`, which automatically reads the persisted scheduled alarms and reschedules them with `AlarmManager`.
+When the user reboots their phone, Android triggers `ScheduledNotificationBootReceiver`, which reads the persisted scheduled alarms and reschedules them with `AlarmManager`.
 
 ---
 
 ## Date, Timezone & Midnight Boundary Handling
 
-1. **Normalized Date Keys**: All log records are indexed by normalized string keys `"YYYY-MM-DD"` (e.g. `2026-10-11`). No time-of-day components are stored in log keys, preventing timestamp drift.
+1. **Normalized Date Keys**: All log records are indexed by normalized string keys `"YYYY-MM-DD"` (e.g., `2026-10-11`). No time-of-day components are stored in log keys, preventing timestamp drift.
 2. **Midnight Separation**: A log entered at `23:59:59` is recorded under `2026-10-10`, and a log entered at `00:00:01` is recorded under `2026-10-11`. Verified by `TEST-17`.
 3. **Timezone Awareness**: Schedules translate local device time into `tz.TZDateTime` using `FlutterTimezone.getLocalTimezone()`, preventing DST and timezone skew.
 4. **Time Slot Partitioning**:
@@ -194,7 +194,7 @@ flutter test
 | **TEST-22** | Periodic | Single completion on Day 1 calculates 100% rate |
 | **TEST-23** | Multi-Session | `dailyCount` scales `effectiveTarget` (`targetValue × dailyCount`) |
 | **TEST-24** | Formatter | `formatDurationSeconds` correctly renders `s`, `m`, `h` |
-| **TEST-25** | Timed Seconds | Second-level storage and completion (e.g. 900s = 15m) |
+| **TEST-25** | Timed Seconds | Second-level storage and completion (e.g., 900s = 15m) |
 | **TEST-26** | Smoke | App widget tree builds cleanly without error |
 
 ---
@@ -214,7 +214,7 @@ flutter test
 - Integrated stopwatch for live timing.
 
 ### 4. Interactive Calendar & Past-Day Quick Jump
-- Tap the date header to instantly jump anywhere in the past or future via `DatePicker`.
+- Tap the date header to jump anywhere in the past or future via `DatePicker`.
 - Future dates feature a scheduled habit preview and a prominent **"Back to Today"** button.
 
 ---
@@ -227,7 +227,7 @@ flutter test
 
 ### Limitations
 1. Alarms scheduled beyond 500 simultaneous instances are constrained by Android system limits (the app caps active scheduled alarms safely).
-2. Cloud synchronization is not included to preserve the 100% offline-first promise.
+2. Cloud synchronization is not included to preserve the offline-first design.
 
 ### What Would Be Improved With More Time
 1. **Interactive Home Screen Widgets**: Android `AppWidgetProvider` glanceable widgets to check off habits directly from the launcher.
@@ -243,8 +243,8 @@ flutter test
 | **00:00 – 01:30** | **Tech Stack & Architecture** | Explain Flutter + SQLite + Clean Architecture. Highlight how pure Dart `StreakEngine` has zero Flutter dependencies. |
 | **01:30 – 03:30** | **Live App Demo: Creation & Logging** | Create a Yes/No habit, a Countable habit (pages), and a Timed habit (HH:MM:SS). Log today's progress with multi-session stepper. |
 | **03:30 – 05:00** | **Reminders & System Boot** | Trigger a reminder notification. Explain `AlarmManager` exact alarms and `BOOT_COMPLETED` reboot resilience. |
-| **05:00 – 06:30** | **Past Day Edit & Streaks** | Navigate to History / Calendar heatmap. Edit a past day's log; demonstrate the streak instantly recalculating. |
-| **06:30 – 08:00** | **Automated Tests Running** | Run `flutter test` in terminal. Show all 26 unit tests passing. |
+| **05:00 – 06:30** | **Past Day Edit & Streaks** | Navigate to History / Calendar heatmap. Edit a past day's log; demonstrate the streak recalculating. |
+| **06:30 – 08:00** | **Automated Tests Running** | Run `flutter test` in terminal. Show all 26 automated tests passing. |
 | **08:00 – 09:30** | **Bonus Features & Challenges** | Demonstrate JSON Backup & Restore. Discuss midnight boundary and periodic streak challenges and how they were solved. |
 
 ---
